@@ -1,0 +1,216 @@
+🧱 Стек:
+Flutter (любая актуальная версия)
+
+provider — для управления состоянием
+
+shared_preferences — для сохранения данных
+
+google_maps_flutter — для карты
+
+flutter_map (альтернатива, если Google API неудобен)
+
+Тёмная/светлая тема + навигация + избранное
+
+📁 Структура проекта
+css
+Копировать
+Редактировать
+lib/
+│
+├── main.dart
+├── models/
+│   └── place.dart
+├── providers/
+│   └── places_provider.dart
+├── screens/
+│   ├── home_screen.dart
+│   ├── place_detail_screen.dart
+│   ├── favorites_screen.dart
+│   ├── map_screen.dart
+│   └── settings_screen.dart
+├── widgets/
+│   └── place_tile.dart
+└── theme.dart
+📦 pubspec.yaml (зависимости)
+yaml
+Копировать
+Редактировать
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.0
+  shared_preferences: ^2.2.2
+  google_maps_flutter: ^2.5.0
+🚀 main.dart
+dart
+Копировать
+Редактировать
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'providers/places_provider.dart';
+import 'screens/home_screen.dart';
+import 'theme.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => PlacesProvider(),
+      child: Consumer<PlacesProvider>(
+        builder: (context, provider, _) => MaterialApp(
+          title: 'Интересные места',
+          theme: provider.isDarkTheme ? darkTheme : lightTheme,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+  }
+}
+📍 Модель models/place.dart
+dart
+Копировать
+Редактировать
+class Place {
+  final String id;
+  final String title;
+  final String description;
+  final double latitude;
+  final double longitude;
+
+  Place({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.latitude,
+    required this.longitude,
+  });
+}
+🧠 Провайдер providers/places_provider.dart
+dart
+Копировать
+Редактировать
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/place.dart';
+
+class PlacesProvider with ChangeNotifier {
+  final List<Place> _places = [
+    Place(
+        id: '1',
+        title: 'Красная площадь',
+        description: 'Знаменитая площадь в центре Москвы',
+        latitude: 55.7539,
+        longitude: 37.6208),
+    Place(
+        id: '2',
+        title: 'Эрмитаж',
+        description: 'Крупнейший музей в Санкт-Петербурге',
+        latitude: 59.9398,
+        longitude: 30.3146),
+  ];
+
+  final List<String> _favorites = [];
+  bool _isDarkTheme = false;
+
+  PlacesProvider() {
+    _loadPreferences();
+  }
+
+  List<Place> get places => [..._places];
+
+  List<Place> get favoritePlaces =>
+      _places.where((place) => _favorites.contains(place.id)).toList();
+
+  bool isFavorite(String id) => _favorites.contains(id);
+
+  bool get isDarkTheme => _isDarkTheme;
+
+  void toggleFavorite(String id) {
+    if (_favorites.contains(id)) {
+      _favorites.remove(id);
+    } else {
+      _favorites.add(id);
+    }
+    _savePreferences();
+    notifyListeners();
+  }
+
+  void toggleTheme() {
+    _isDarkTheme = !_isDarkTheme;
+    _savePreferences();
+    notifyListeners();
+  }
+
+  void _loadPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    _favorites.clear();
+    _favorites.addAll(prefs.getStringList('favorites') ?? []);
+    _isDarkTheme = prefs.getBool('isDarkTheme') ?? false;
+    notifyListeners();
+  }
+
+  void _savePreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('favorites', _favorites);
+    await prefs.setBool('isDarkTheme', _isDarkTheme);
+  }
+}
+🖼 Пример экрана screens/home_screen.dart
+dart
+Копировать
+Редактировать
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/places_provider.dart';
+import '../screens/place_detail_screen.dart';
+import '../screens/favorites_screen.dart';
+import '../screens/map_screen.dart';
+import '../screens/settings_screen.dart';
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final places = Provider.of<PlacesProvider>(context).places;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Интересные места'),
+        actions: [
+          IconButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const FavoritesScreen()));
+              },
+              icon: const Icon(Icons.favorite)),
+          IconButton(
+              onPressed: () {
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const MapScreen()));
+              },
+              icon: const Icon(Icons.map)),
+          IconButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              },
+              icon: const Icon(Icons.settings)),
+        ],
+      ),
+      body: ListView.builder(
+        itemCount: places.length,
+        itemBuilder: (ctx, i) => PlaceTile(place: places[i]),
+      ),
+    );
+  }
+}
+import '../widgets/place_tile.dart';
